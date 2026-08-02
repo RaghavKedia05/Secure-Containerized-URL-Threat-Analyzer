@@ -1,0 +1,13 @@
+.env
+.venv/
+.deps/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+backend/app.db
+frontend/node_modules/
+frontend/dist/
+.idea/
+.vscode/
