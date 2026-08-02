@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     virustotal_api_key: str = ""
     virustotal_base_url: str = "https://www.virustotal.com/api/v3"
+    virustotal_poll_interval_seconds: float = 2.0
+    virustotal_max_polls: int = 15
     analysis_cache_minutes: int = 60
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
     rate_limit_per_minute: int = 30
@@ -33,4 +35,3 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
-
