@@ -26,7 +26,7 @@ def get_current_user(
     except (ValueError, KeyError):
         raise unauthorized
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or payload.get("ver") != user.token_version:
         raise unauthorized
     return user
 
@@ -35,4 +35,3 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     if user.role != UserRole.admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     return user
-

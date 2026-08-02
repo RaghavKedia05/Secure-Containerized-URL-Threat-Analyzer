@@ -26,6 +26,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(512))
     role: Mapped[UserRole] = mapped_column(Enum(UserRole), default=UserRole.analyst)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     analyses: Mapped[list["Analysis"]] = relationship(back_populates="user")
 
@@ -61,4 +62,3 @@ class AuditEvent(Base):
     resource_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     details: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
-

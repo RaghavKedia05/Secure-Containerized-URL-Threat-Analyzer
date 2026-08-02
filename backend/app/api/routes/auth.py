@@ -22,7 +22,7 @@ def register(payload: UserCreate, db: Session = Depends(get_db)) -> TokenRespons
     db.add(AuditEvent(user_id=user.id, action="user.registered", resource_type="user", resource_id=str(user.id)))
     db.commit()
     db.refresh(user)
-    return TokenResponse(access_token=create_access_token(str(user.id), user.role.value), user=user)
+    return TokenResponse(access_token=create_access_token(str(user.id), user.role.value, user.token_version), user=user)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -32,11 +32,12 @@ def login(payload: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
     db.add(AuditEvent(user_id=user.id, action="user.logged_in", resource_type="session"))
     db.commit()
-    return TokenResponse(access_token=create_access_token(str(user.id), user.role.value), user=user)
+    return TokenResponse(access_token=create_access_token(str(user.id), user.role.value, user.token_version), user=user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> None:
+    user.token_version += 1
     db.add(AuditEvent(user_id=user.id, action="user.logged_out", resource_type="session"))
     db.commit()
 
@@ -44,4 +45,3 @@ def logout(user: User = Depends(get_current_user), db: Session = Depends(get_db)
 @router.get("/me", response_model=UserRead)
 def me(user: User = Depends(get_current_user)) -> User:
     return user
-

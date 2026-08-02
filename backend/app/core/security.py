@@ -17,11 +17,12 @@ def verify_password(password: str, hashed_password: str) -> bool:
     return password_hash.verify(password, hashed_password)
 
 
-def create_access_token(subject: str, role: str) -> str:
+def create_access_token(subject: str, role: str, token_version: int) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
         "role": role,
+        "ver": token_version,
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
         "type": "access",
@@ -37,4 +38,3 @@ def decode_access_token(token: str) -> dict[str, object]:
     if payload.get("type") != "access" or not payload.get("sub"):
         raise ValueError("Invalid access token")
     return payload
-

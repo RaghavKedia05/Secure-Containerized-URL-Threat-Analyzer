@@ -33,6 +33,16 @@ def test_invalid_and_missing_jwt(client):
     assert client.get("/api/v1/auth/me", headers={"Authorization": "Bearer invalid"}).status_code == 401
 
 
+def test_logout_revokes_access_token(client):
+    registration = client.post(
+        "/api/v1/auth/register",
+        json={"email": "logout@example.com", "password": "StrongPassword!123"},
+    ).json()
+    headers = {"Authorization": f"Bearer {registration['access_token']}"}
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+
+
 def test_admin_authorization(client, db_session):
     analyst = client.post(
         "/api/v1/auth/register", json={"email": "analyst@example.com", "password": "StrongPassword!123"}

@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: url-analyzer-config
+data:
+  CORS_ORIGINS: "https://analyzer.example.com"
+  ANALYSIS_CACHE_MINUTES: "60"
+  RATE_LIMIT_PER_MINUTE: "30"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "30"
+  VIRUSTOTAL_BASE_URL: "https://www.virustotal.com/api/v3"
+  POSTGRES_DB: "threat_analyzer"
+  POSTGRES_USER: "threat_analyzer"
+
