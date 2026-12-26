@@ -7,6 +7,7 @@ from slowapi import _rate_limit_exceeded_handler
 
 from app.api.routes import admin, analyses, auth
 from app.core.config import settings
+from app.core.rate_limit import limiter
 
 app = FastAPI(title=settings.app_name, version="1.0.0", docs_url="/api/docs", redoc_url=None)
 app.add_middleware(
@@ -16,7 +17,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
 )
-app.state.limiter = analyses.limiter
+app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 app.include_router(auth.router, prefix=settings.api_prefix)

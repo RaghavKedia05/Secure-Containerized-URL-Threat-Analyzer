@@ -27,6 +27,9 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
       ANALYSIS_CACHE_MINUTES: ${ANALYSIS_CACHE_MINUTES:-60}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-30}
+      AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-10}
+      # Only NGINX can reach the API, and it overwrites X-Forwarded-For
+      FORWARDED_ALLOW_IPS: "*"
     depends_on:
       db: { condition: service_healthy }
     networks: [internal]

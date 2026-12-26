@@ -1,6 +1,6 @@
 import ipaddress
 from dataclasses import dataclass
-from urllib.parse import quote, unquote, urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 
 
 class InvalidURL(ValueError):
@@ -48,8 +48,9 @@ def normalize_url(raw_url: str) -> NormalizedURL:
 
     default_port = (scheme == "http" and port == 80) or (scheme == "https" and port == 443)
     netloc = normalized_host if port is None or default_port else f"{normalized_host}:{port}"
-    path = quote(unquote(parsed.path or "/"), safe="/%:@!$&'()*+,;=-._~")
-    query = quote(unquote(parsed.query), safe="=&?/:;+,%@!$'()*-._~")
+    # Keep existing escapes: decoding %26 or %2F would turn this into a different URL.
+    path = quote(parsed.path or "/", safe="/%:@!$&'()*+,;=-._~")
+    query = quote(parsed.query, safe="=&?/:;+,%@!$'()*-._~")
     return NormalizedURL(urlunsplit((scheme, netloc, path, query, "")), display_host)
 
 
@@ -59,8 +60,10 @@ def classify_threat(stats: dict[str, int]) -> tuple[str, int, str]:
     harmless = max(0, int(stats.get("harmless", 0)))
     undetected = max(0, int(stats.get("undetected", 0)))
     total = malicious + suspicious + harmless + undetected
+    if not total:
+        return "Unknown", 0, "No vendor returned a verdict, so this URL could not be assessed."
     weighted = malicious + (suspicious * 0.5)
-    score = round((weighted / total) * 100) if total else 0
+    score = round((weighted / total) * 100)
     if malicious >= 2:
         classification = "Malicious"
         rule = "two or more vendors classified the URL as malicious"

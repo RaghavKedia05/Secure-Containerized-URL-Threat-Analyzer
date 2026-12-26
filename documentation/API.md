@@ -19,6 +19,7 @@ Interactive OpenAPI documentation is served at `/api/docs`. All application endp
 
 - **Malicious:** at least two malicious vendor verdicts.
 - **Suspicious:** one malicious verdict or at least two suspicious verdicts.
-- **Safe:** fewer than one malicious verdict and fewer than two suspicious verdicts.
+- **Safe:** no malicious verdicts and fewer than two suspicious verdicts.
+- **Unknown:** no vendor returned a verdict.
 
 The score is the rounded percentage of weighted detections across malicious, suspicious, harmless, and undetected verdicts. A malicious verdict has weight `1`; a suspicious verdict has weight `0.5`. “Safe” means the result is below this application's escalation thresholds, not that the URL is guaranteed harmless.

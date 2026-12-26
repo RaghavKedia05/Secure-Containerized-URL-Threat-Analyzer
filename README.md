@@ -1,159 +1,86 @@
-# Secure Containerized URL Threat Analyzer
+# SentinelURL: check a suspicious link without opening it
 
-Secure Containerized URL Threat Analyzer—branded **SentinelURL** in the interface—is a defensive web application for investigating URL reputation. Authenticated analysts submit an HTTP or HTTPS URL, the API normalizes it, and VirusTotal supplies the reputation data shown in an explainable security dashboard.
+[![CI](https://github.com/RaghavKedia05/Secure-Containerized-URL-Threat-Analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/RaghavKedia05/Secure-Containerized-URL-Threat-Analyzer/actions/workflows/ci.yml)
 
-> **The application never visits, resolves, renders, executes, or downloads content from a submitted URL.** It only validates the URL string and submits that string to the configured VirusTotal API. VirusTotal is an external service with its own processing and privacy terms.
+Paste a link and SentinelURL tells you whether it looks **Safe**, **Suspicious** or **Malicious**, and why. It never visits the link itself.
 
-## What it provides
+![A link rated Malicious, with the reason and each vendor's verdict](documentation/screenshots/analysis.png)
 
-- Analyst registration, login, server-side token revocation on logout, and JWT-protected routes
-- Argon2 password hashing and analyst/admin role enforcement
-- Strict HTTP(S) URL validation, normalization, and fragment removal
-- VirusTotal submission and bounded polling with safe timeout handling
-- Malicious, suspicious, harmless, and undetected verdict totals
-- Deterministic Safe, Suspicious, or Malicious classification with a written rationale
-- Searchable personal history and admin-only system-wide history
-- Per-user duplicate suppression during a configurable cache window
-- Vendor-level verdicts, threat score, timestamps, and URL metadata
-- Restricted CORS, request rate limiting, generic internal errors, and audit records
-- Responsive React dashboard for desktop and mobile
-- PostgreSQL migrations, Docker Compose, Kubernetes manifests, and CI checks
+*Screenshots use sample data: made-up links and vendors.*
 
-## Security boundaries
+## The problem
 
-This project is a reputation viewer, not a sandbox, browser, crawler, or guarantee that a URL is safe. A Safe result only means the provider verdicts did not cross the documented escalation thresholds at analysis time. Reputation changes, vendors can disagree, and newly created threats may not yet be detected.
+The obvious way to find out whether a link is dangerous is to open it, which is exactly what an attacker wants. Security vendors already track dangerous links, but their verdicts often disagree, so you still have to work out what they add up to and keep a record of what was checked.
 
-Submitted URLs leave the deployment boundary when they are sent to VirusTotal. Do not submit private reset links, signed storage URLs, intranet addresses, or other confidential URL strings unless your organization's VirusTotal agreement permits it. See [the security policy](documentation/SECURITY.md) for deployment guidance.
+## How it works
 
-## Technology
-
-| Layer | Components |
-|---|---|
-| API | Python 3.11+, FastAPI, Pydantic, SQLAlchemy, Alembic |
-| Identity | JWT access tokens, Argon2 password hashing, role-based authorization |
-| Data | PostgreSQL 16; SQLite is supported for local tests |
-| Intelligence | VirusTotal API v3 through `httpx` |
-| Web | React 18, JavaScript, Tailwind CSS, Axios, Vite |
-| Runtime | Docker, Docker Compose, NGINX, Kubernetes |
-| Quality | Pytest, ESLint, npm audit, GitHub Actions |
-
-## Architecture
+1. **Check the link's text.** Accept only HTTP and HTTPS links, and tidy the address without changing where it points.
+2. **Ask VirusTotal.** Send it the address as text and collect the verdicts from many security vendors.
+3. **Apply simple, fixed rules** to turn those verdicts into one answer.
+4. **Explain and save it.** Show the reason, a score and every vendor's verdict, then keep it in a searchable history.
 
 ```mermaid
 flowchart LR
-    User[Analyst browser] -->|HTTPS| Web[React + NGINX]
-    Web -->|JWT API request| API[FastAPI service]
-    API -->|users, analyses, audit events| DB[(PostgreSQL)]
-    API -->|URL string only| VT[VirusTotal API v3]
-    VT -->|vendor verdicts and stats| API
-    API -. never connects .-> Target[Submitted URL host]
+    User[Browser] --> Web[React + NGINX]
+    Web --> API[FastAPI]
+    API --> DB[(PostgreSQL)]
+    API -->|link as text only| VT[VirusTotal]
+    API -. never connects .-> Target[The suspicious site]
 ```
 
-The dotted edge is deliberately labeled: there is no request path from this application to the submitted host.
+## The answer you get
 
-## Repository layout
+| Verdict | Rule |
+|---|---|
+| **Malicious** | Two or more vendors say malicious |
+| **Suspicious** | One vendor says malicious, or two or more say suspicious |
+| **Safe** | Vendors responded, and fewer than that raised a concern |
+| **Unknown** | No vendor returned a verdict |
 
-```text
-backend/        FastAPI application, migrations, scripts, and tests
-frontend/       React application and production frontend build
-docker/         Backend/frontend images and NGINX configuration
-kubernetes/     Deployments, services, migration job, config, and secret template
-documentation/  API and security documentation
-.github/        Continuous integration workflow
-```
+The score out of 100 is the share of vendors that raised a concern, with a suspicious verdict counting half. **Safe is not a guarantee:** a brand-new phishing page may not have been reported yet.
 
-## Database schema
+![Searchable history of checked links](documentation/screenshots/history.png)
 
-```mermaid
-erDiagram
-    USERS ||--o{ ANALYSES : requests
-    USERS ||--o{ AUDIT_EVENTS : generates
-    USERS {
-        int id PK
-        string email UK
-        string password_hash
-        enum role
-        boolean is_active
-        datetime created_at
-    }
-    ANALYSES {
-        int id PK
-        int user_id FK
-        text original_url
-        text normalized_url
-        string url_host
-        string classification
-        int threat_score
-        int malicious
-        int suspicious
-        int harmless
-        int undetected
-        json vendor_results
-        datetime created_at
-    }
-    AUDIT_EVENTS {
-        int id PK
-        int user_id FK
-        string action
-        string resource_type
-        string resource_id
-        json details
-        datetime created_at
-    }
-```
+## How the app protects itself
 
-Database migrations are authoritative; application startup does not create or mutate tables automatically.
+- Passwords are hashed with Argon2, and logging out cancels existing login tokens.
+- Login and registration attempts are limited per visitor to slow down password guessing.
+- The API refuses to start without a strong signing secret.
+- Users see only their own history. Only admins can see everyone's.
+- Logins and link checks are recorded in an audit log.
+- Every push runs the tests and scans both Python and JavaScript libraries for known vulnerabilities.
 
-## API
+Links you check are sent to VirusTotal, so do not submit private ones such as password-reset links. See the [security policy](documentation/SECURITY.md).
 
-All application routes use `/api/v1`. FastAPI's interactive OpenAPI page is available at `/api/docs`.
+## Built with
 
-| Method | Endpoint | Access |
-|---|---|---|
-| `POST` | `/api/v1/auth/register` | Public |
-| `POST` | `/api/v1/auth/login` | Public |
-| `POST` | `/api/v1/auth/logout` | Authenticated |
-| `GET` | `/api/v1/auth/me` | Authenticated |
-| `POST` | `/api/v1/analyses` | Authenticated |
-| `GET` | `/api/v1/analyses` | Authenticated; own records |
-| `GET` | `/api/v1/analyses/{id}` | Record owner |
-| `GET` | `/api/v1/admin/analyses` | Admin |
-| `GET` | `/health` | Public |
+FastAPI, SQLAlchemy, PostgreSQL, React, Tailwind CSS, Docker, Kubernetes and GitHub Actions.
 
-Request and response details, including the classification policy, are in [API.md](documentation/API.md).
+## Run it
 
-## Configuration
-
-Copy the example and replace every secret before running a shared deployment:
+You need Docker and a VirusTotal API key.
 
 ```bash
 cp .env.example .env
+# Set POSTGRES_PASSWORD, JWT_SECRET and VIRUSTOTAL_API_KEY in .env
+docker compose up --build
 ```
 
-The important settings are:
+Open `http://localhost:8080`.
 
-| Variable | Purpose |
-|---|---|
-| `DATABASE_URL` | SQLAlchemy PostgreSQL connection string |
-| `JWT_SECRET` | High-entropy JWT signing secret, at least 32 random characters recommended |
-| `VIRUSTOTAL_API_KEY` | VirusTotal API v3 key |
-| `CORS_ORIGINS` | Comma-separated, explicit frontend origins |
-| `ANALYSIS_CACHE_MINUTES` | Duplicate-analysis cache window |
-| `RATE_LIMIT_PER_MINUTE` | Per-process analysis request limit |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT lifetime |
+<details>
+<summary>Run it without Docker</summary>
 
-Obtain an API key from your VirusTotal account and place it only in `.env`, your deployment secret manager, or the Kubernetes Secret. Never commit the key. Tests replace the provider client and do not need a real key.
-
-## Local development
-
-Python 3.11 or newer and Node.js 22 are recommended. From the repository root:
+Use Python 3.11+ and Node.js 22.
 
 ```bash
+cp .env.example backend/.env
+# In backend/.env, set JWT_SECRET and VIRUSTOTAL_API_KEY,
+# and change DATABASE_URL to sqlite:///./app.db
+cd backend
 python -m venv .venv
 source .venv/bin/activate       # Windows: .venv\Scripts\activate
-pip install -r backend/requirements-dev.txt
-cp .env.example backend/.env
-cd backend
+pip install -r requirements-dev.txt
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -166,80 +93,22 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` requests to the backend on port 8000.
+Open `http://localhost:5173`.
 
-To create the first administrator after migrations:
+</details>
 
-```bash
-cd backend
-python scripts/create_admin.py admin@example.com
-```
+## Tests
 
-The command prompts for a password without echoing it. If the user already exists, it promotes that account.
-
-## Docker Compose
-
-Docker Compose is the simplest complete setup:
+The tests use a stand-in for VirusTotal, so they need no API key.
 
 ```bash
-cp .env.example .env
-# Set POSTGRES_PASSWORD, JWT_SECRET, and VIRUSTOTAL_API_KEY in .env
-docker compose up --build
+cd backend && pytest tests --cov=app
+cd frontend && npm run lint && npm run build
 ```
 
-Open `http://localhost:8080`. The migration service must finish successfully before the API starts. PostgreSQL is reachable only on the internal Compose network and persists in the `postgres_data` volume.
+## More detail
 
-Create an administrator inside the running API container:
-
-```bash
-docker compose exec backend python scripts/create_admin.py admin@example.com
-```
-
-Stop the stack with `docker compose down`. Add `--volumes` only when you intentionally want to delete the local database.
-
-## Kubernetes
-
-The manifests expect backend and frontend images in GitHub Container Registry. Change the image names in `kubernetes/backend.yaml`, `kubernetes/frontend.yaml`, and `kubernetes/migration-job.yaml` if using another registry.
-
-1. Copy `kubernetes/secret.template.yaml` to a protected working file and replace every value. For a production cluster, use External Secrets, Sealed Secrets, or the platform's managed secret store instead of committing a Secret manifest.
-2. Apply the database, configuration, and application resources.
-3. Run the migration job once per release before rolling out a schema-dependent API version.
-
-```bash
-kubectl apply -f kubernetes/configmap.yaml
-kubectl apply -f /secure/path/url-analyzer-secret.yaml
-kubectl apply -f kubernetes/postgres.yaml
-kubectl apply -f kubernetes/migration-job.yaml
-kubectl wait --for=condition=complete job/url-analyzer-migrate --timeout=120s
-kubectl apply -f kubernetes/backend.yaml
-kubectl apply -f kubernetes/frontend.yaml
-```
-
-The frontend Service uses `LoadBalancer`. Add an ingress and TLS configuration appropriate to your cluster. The bundled PostgreSQL manifest is suitable for demonstrations and small controlled environments; use a managed PostgreSQL service with backups and high availability for production.
-
-## Testing and quality checks
-
-Backend tests mock VirusTotal and therefore make no live threat-intelligence requests:
-
-```bash
-cd backend
-pytest tests --cov=app --cov-report=term-missing
-```
-
-Frontend checks:
-
-```bash
-cd frontend
-npm run lint
-npm run build
-npm audit
-```
-
-The GitHub Actions workflow runs backend tests with coverage enforcement, checks the initial migration against SQLite, lints and builds the frontend, and audits npm dependencies.
-
-## Screenshots
-
-Screenshots are intentionally not fabricated or committed before deployment-specific branding and browser verification. Capture the login, analysis result, vendor table, and mobile history views from a running instance and store them under `documentation/screenshots/` when preparing a release.
+[API reference](documentation/API.md) · [Configuration and deployment](documentation/DEPLOYMENT.md) · [Database](documentation/DATABASE.md) · [Security policy](documentation/SECURITY.md)
 
 ## License
 

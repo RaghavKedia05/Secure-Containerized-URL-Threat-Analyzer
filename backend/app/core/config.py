@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     app_name: str = "Secure Containerized URL Threat Analyzer"
     api_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./app.db"
-    jwt_secret: str = "development-only-change-this-secret"
+    jwt_secret: str = Field(min_length=32)
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     virustotal_api_key: str = ""
@@ -19,8 +19,16 @@ class Settings(BaseSettings):
     analysis_cache_minutes: int = 60
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000", "http://localhost:5173"]
     rate_limit_per_minute: int = 30
+    auth_rate_limit_per_minute: int = 10
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def reject_placeholder(cls, value: str) -> str:
+        if value.lower().startswith("replace"):
+            raise ValueError("Replace the example JWT_SECRET with a random value")
+        return value
 
     @field_validator("cors_origins", mode="before")
     @classmethod

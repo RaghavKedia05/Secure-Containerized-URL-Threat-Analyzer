@@ -6,6 +6,8 @@ data:
   CORS_ORIGINS: "https://analyzer.example.com"
   ANALYSIS_CACHE_MINUTES: "60"
   RATE_LIMIT_PER_MINUTE: "30"
+  AUTH_RATE_LIMIT_PER_MINUTE: "10"
+  FORWARDED_ALLOW_IPS: "*"
   ACCESS_TOKEN_EXPIRE_MINUTES: "30"
   VIRUSTOTAL_BASE_URL: "https://www.virustotal.com/api/v3"
   POSTGRES_DB: "threat_analyzer"

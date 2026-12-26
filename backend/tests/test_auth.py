@@ -56,3 +56,9 @@ def test_admin_authorization(client, db_session):
         "/api/v1/auth/login", json={"email": "admin@example.com", "password": "StrongPassword!123"}
     ).json()["access_token"]
     assert client.get("/api/v1/admin/status", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+
+def test_repeated_login_attempts_are_limited(client):
+    data = {"email": "user@example.com", "password": "wrong"}
+    codes = [client.post("/api/v1/auth/login", json=data).status_code for _ in range(11)]
+    assert codes == [401] * 10 + [429]

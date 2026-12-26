@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.rate_limit import limiter
 from app.db.models import Base
 from app.db.session import get_db
 from app.main import app
@@ -29,6 +30,7 @@ app.dependency_overrides[get_db] = override_db
 def reset_database():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    limiter.reset()
     yield
 
 

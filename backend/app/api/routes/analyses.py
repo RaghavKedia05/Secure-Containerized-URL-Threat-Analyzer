@@ -3,11 +3,10 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 
 from app.api.dependencies import get_current_user, require_admin
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.db.models import Analysis, AuditEvent, User
 from app.db.session import get_db
 from app.schemas.analysis import AnalysisRead, HistoryResponse, URLSubmission
@@ -15,7 +14,6 @@ from app.services.url_tools import InvalidURL, classify_threat, normalize_url
 from app.services.virustotal import VirusTotalClient, VirusTotalError, VirusTotalRateLimited, get_virustotal_client
 
 router = APIRouter(prefix="/analyses", tags=["URL analysis"])
-limiter = Limiter(key_func=get_remote_address)
 
 
 @router.post("", response_model=AnalysisRead, status_code=status.HTTP_201_CREATED)
@@ -89,7 +87,7 @@ def history_query(db: Session, user_id: int | None, search: str | None, classifi
 @router.get("", response_model=HistoryResponse)
 def own_history(
     search: str | None = Query(default=None, max_length=200),
-    classification: str | None = Query(default=None, pattern="^(?i:safe|suspicious|malicious)$"),
+    classification: str | None = Query(default=None, pattern="^(?i:safe|suspicious|malicious|unknown)$"),
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     user: User = Depends(get_current_user),
@@ -112,7 +110,7 @@ admin_router = APIRouter(prefix="/admin/analyses", tags=["administration"])
 @admin_router.get("", response_model=HistoryResponse)
 def all_history(
     search: str | None = Query(default=None, max_length=200),
-    classification: str | None = Query(default=None, pattern="^(?i:safe|suspicious|malicious)$"),
+    classification: str | None = Query(default=None, pattern="^(?i:safe|suspicious|malicious|unknown)$"),
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     _: User = Depends(require_admin),

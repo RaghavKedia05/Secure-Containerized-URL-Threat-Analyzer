@@ -35,6 +35,8 @@ metadata:
   name: frontend
 spec:
   type: LoadBalancer
+  # Keep the visitor IP so login limits apply per visitor
+  externalTrafficPolicy: Local
   selector: { app: url-analyzer-frontend }
   ports:
     - { name: http, port: 80, targetPort: http }

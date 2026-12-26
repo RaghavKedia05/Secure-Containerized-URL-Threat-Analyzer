@@ -16,4 +16,9 @@ api.interceptors.response.use(
   },
 )
 
-export const errorMessage = (error) => error.response?.data?.detail || (error.code === 'ECONNABORTED' ? 'The request timed out.' : 'Unable to reach the security service.')
+export const errorMessage = (error) => {
+  if (error.response?.status === 429) return 'Too many requests. Wait a minute and try again.'
+  const detail = error.response?.data?.detail
+  if (Array.isArray(detail)) return detail.map((item) => item.msg).join('. ')
+  return detail || (error.code === 'ECONNABORTED' ? 'The request timed out.' : 'Unable to reach the security service.')
+}

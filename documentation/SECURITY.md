@@ -19,4 +19,5 @@ Please use GitHub's private vulnerability reporting feature rather than opening 
 - Rotate the VirusTotal key and JWT secret after suspected exposure.
 - Keep images and dependencies patched and monitor provider quotas.
 - Place a distributed rate limiter in front of multi-replica deployments. The built-in limiter is process-local.
+- The API trusts `X-Forwarded-For` because the bundled NGINX overwrites it. Keep the API reachable only through that proxy, or set `FORWARDED_ALLOW_IPS` to your own proxy.
 
